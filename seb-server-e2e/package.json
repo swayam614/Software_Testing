@@ -1,0 +1,40 @@
+{
+  "name": "seb-server-e2e",
+  "version": "1.0.0",
+  "description": "Independent Playwright E2E, Cross-Browser, Database, API (Postman/Newman) & Security Test Suite for SEB Server v3.0-stable",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "npm run test:functional && npm run test:security",
+    "test:functional": "PW_SUITE=functional npx playwright test tests/smoke.spec.js tests/auth.spec.js tests/crud-workflows.spec.js tests/exam-template-wizard.spec.js tests/client-side-negative.spec.js tests/rbac-security.spec.js tests/extended-coverage.spec.js",
+    "test:security": "PW_SUITE=security npx playwright test --project=chromium tests/security-audit.spec.js tests/security-audit-extended.spec.js",
+    "list:functional": "npx playwright test --list tests/smoke.spec.js tests/auth.spec.js tests/crud-workflows.spec.js tests/exam-template-wizard.spec.js tests/client-side-negative.spec.js tests/rbac-security.spec.js tests/extended-coverage.spec.js",
+    "list:security": "npx playwright test --list --project=chromium tests/security-audit.spec.js tests/security-audit-extended.spec.js",
+    "report:functional": "npx playwright show-report reports/functional/html",
+    "report:security": "npx playwright show-report reports/security/html",
+    "test:api": "newman run postman/SEB-Server-API.postman_collection.json -e postman/SEB-Server-demo.postman_environment.json -r cli,htmlextra,json --reporter-htmlextra-export reports/api/html/index.html --reporter-json-export reports/api/results.json",
+    "report:api": "echo Open reports/api/html/index.html",
+    "test:all": "npm run test:functional && npm run test:security && npm run test:api"
+  },
+  "keywords": [
+    "playwright",
+    "e2e",
+    "seb-server",
+    "software-testing",
+    "postman",
+    "newman",
+    "api-testing",
+    "security-testing",
+    "owasp"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "newman": "^6.2.3",
+    "newman-reporter-htmlextra": "^1.23.1"
+  }
+}

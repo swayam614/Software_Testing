@@ -1,0 +1,48 @@
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.crt
+*secret*
+*credentials*
+
+# Node & Playwright artifacts
+node_modules/
+seb-server-e2e/playwright-report/
+seb-server-e2e/test-results/
+seb-server-e2e/reports/
+
+# Database dumps
+*.sql
+*.dump
+
+# OS files
+.DS_Store
+
+# Vendored upstream deployment (MPL-2.0) - cloned fresh by CI / setup, not committed
+seb-server-setup/
+
+# Newman / API reports
+seb-server-e2e/reports/api/
+
+# Reports, report sources & archives are NOT tracked (submitted separately)
+*.pdf
+*.zip
+latex_overleaf/
+
+# Report markdown source & internal scratch audits (not part of the deliverable repo)
+CSE731_Project_Report.md
+documentation/COMPLETION_AUDIT.md
+documentation/FINAL_COMPLETION_AUDIT.md
+documentation/FINAL_PROJECT_COMPLETION_AUDIT.md
+documentation/PROJECT_COMPLETION_AUDIT.md
+
+# Generated at demo runtime (contains live data) - never commit
+demo/attacker_view.html
+
+# Presentation (delivered separately, not tracked)
+*.pptx
