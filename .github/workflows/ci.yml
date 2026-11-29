@@ -1,0 +1,109 @@
+name: SEB Server Test Automation (CSE731)
+
+# Independent E2E + API + Security test automation pipeline.
+# Authors: Devdeep Sarkar (MT2025042), Swayam Palrecha (MT2025126)
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Job 1 - fast static validation (no server needed, always runs green)
+  # ---------------------------------------------------------------------------
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: seb-server-e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: seb-server-e2e/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Discover Playwright tests (no server required)
+        run: npm run list:functional && npm run list:security
+      - name: Validate Postman collection + environment JSON
+        run: |
+          node -e "require('./postman/SEB-Server-API.postman_collection.json'); console.log('collection OK')"
+          node -e "require('./postman/SEB-Server-demo.postman_environment.json'); console.log('environment OK')"
+
+  # ---------------------------------------------------------------------------
+  # Job 2 - full stack: boot SEB Server, run E2E + security + API suites
+  # ---------------------------------------------------------------------------
+  e2e-api-security:
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: seb-server-e2e/package-lock.json
+
+      - name: Fetch SEB Server deployment (pinned to v3.0-stable)
+        run: |
+          if [ ! -d seb-server-setup ]; then
+            git clone https://github.com/SafeExamBrowser/seb-server-setup.git
+            git -C seb-server-setup checkout v3.0-stable
+          fi
+          # Demo compose references a config file that is absent in the demo profile
+          sed -i '/config\/mariadb\/config.cnf/d' seb-server-setup/docker/demo/docker-compose.yml || true
+
+      - name: Start SEB Server demo stack (4 containers)
+        working-directory: seb-server-setup/docker/demo
+        run: docker compose up -d
+
+      - name: Wait for GUI + webservice to become healthy
+        run: |
+          echo "Waiting for SEB Server to boot (Flyway migrations can take ~60s)..."
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:80/login || true)
+            echo "attempt $i -> HTTP $code"
+            if [ "$code" = "200" ]; then echo "GUI is up"; break; fi
+            sleep 5
+          done
+          curl -s -o /dev/null -w "webservice /api/oauth/token -> %{http_code}\n" \
+            -X POST http://localhost:8080/api/oauth/token || true
+
+      - name: Install test dependencies + browsers
+        working-directory: seb-server-e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run functional cross-browser suite
+        working-directory: seb-server-e2e
+        run: npm run test:functional
+        continue-on-error: true
+
+      - name: Run security audit suite (findings are expected failures)
+        working-directory: seb-server-e2e
+        run: npm run test:security
+        continue-on-error: true
+
+      - name: Run Postman/Newman API suite
+        working-directory: seb-server-e2e
+        run: npm run test:api
+        continue-on-error: true
+
+      - name: Dump container logs on completion
+        if: always()
+        working-directory: seb-server-setup/docker/demo
+        run: docker compose logs --tail=80 || true
+
+      - name: Upload all test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seb-test-reports
+          path: |
+            seb-server-e2e/reports/**
+            seb-server-e2e/playwright-report/**
+          retention-days: 14
