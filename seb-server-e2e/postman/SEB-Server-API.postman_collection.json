@@ -1,0 +1,586 @@
+{
+  "info": {
+    "name": "SEB Server v3.0 - API Test Suite (CSE731)",
+    "_postman_id": "cse731-seb-api-suite",
+    "description": "Independent OAuth2 + REST API tests for SEB Server v3.0-stable, run headless with Newman. Routed through the GUI proxy (port 80), matching the Playwright baseURL. Authors: Devdeep Sarkar (MT2025042), Swayam Palrecha (MT2025126).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "API-AUTH-01 Super-admin OAuth2 login (positive)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.environment.get('runStamp')) pm.environment.set('runStamp', String(Date.now()));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK - token issued', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('response carries access_token', () => pm.expect(j).to.have.property('access_token'));",
+              "pm.environment.set('adminToken', j.access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{clientId}}"
+            },
+            {
+              "key": "password",
+              "value": "{{clientSecret}}"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            },
+            {
+              "key": "username",
+              "value": "{{adminUser}}"
+            },
+            {
+              "key": "password",
+              "value": "{{adminPass}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{webBase}}{{tokenPath}}",
+          "host": [
+            "{{webBase}}{{tokenPath}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-AUTH-02 Wrong password rejected (negative)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('bad credentials rejected (400/401)', () => pm.expect(pm.response.code).to.be.oneOf([400,401]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{clientId}}"
+            },
+            {
+              "key": "password",
+              "value": "{{clientSecret}}"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            },
+            {
+              "key": "username",
+              "value": "{{adminUser}}"
+            },
+            {
+              "key": "password",
+              "value": "wrong-{{runStamp}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{webBase}}{{tokenPath}}",
+          "host": [
+            "{{webBase}}{{tokenPath}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-FUNC-01 Get own profile /useraccount/me",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('profile is a JSON object', () => pm.expect(pm.response.json()).to.be.an('object'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{adminApiBase}}/useraccount/me",
+          "host": [
+            "{{adminApiBase}}/useraccount/me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-FUNC-02 List institutions (authorized read)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('returns a page or array', () => pm.expect(Array.isArray(j.content) || Array.isArray(j)).to.be.true);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{adminApiBase}}/institution",
+          "host": [
+            "{{adminApiBase}}/institution"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-FUNC-03 Create Institution (DB write)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('created (200/201)', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+              "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+              "if (j && j.id) pm.environment.set('instId', j.id);",
+              "pm.test('server returned a new id', () => pm.expect(j).to.have.property('id'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "name",
+              "value": "API E2E Inst {{runStamp}}"
+            },
+            {
+              "key": "urlSuffix",
+              "value": "api{{runStamp}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{adminApiBase}}/institution",
+          "host": [
+            "{{adminApiBase}}/institution"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-FUNC-04 Read-back created Institution (DB persistence)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('persisted name matches', () => pm.expect(String(j.name)).to.include('API E2E Inst'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{adminApiBase}}/institution/{{instId}}",
+          "host": [
+            "{{adminApiBase}}/institution/{{instId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-SEC-01 Unauthenticated admin call rejected (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 Unauthorized without token (AUD-11)', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{adminApiBase}}/useraccount",
+          "host": [
+            "{{adminApiBase}}/useraccount"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-SEC-02 Missing HTTP security headers (VULN-04)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('GUI reachable (200)', () => pm.response.to.have.status(200));",
+              "const xfo = pm.response.headers.has('X-Frame-Options');",
+              "const csp = pm.response.headers.has('Content-Security-Policy');",
+              "console.log('[API-SEC-02] X-Frame-Options present=' + xfo + ', CSP present=' + csp);",
+              "pm.test('FINDING VULN-04: X-Frame-Options absent on demo GUI', () => pm.expect(xfo).to.be.false);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{guiBase}}/login",
+          "host": [
+            "{{guiBase}}/login"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-SEC-03 Create Exam Supervisor (low-priv account)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('supUser', 'api_sup_' + pm.environment.get('runStamp'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('[API-SEC-03] create supervisor -> ' + pm.response.code + ' ' + pm.response.text().slice(0,200));",
+              "pm.test('supervisor created (200/201)', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+              "let j={}; try{ j=pm.response.json(); }catch(e){}",
+              "if (j.uuid) pm.environment.set('supId', j.uuid);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "institutionId",
+              "value": "1"
+            },
+            {
+              "key": "name",
+              "value": "Api Sup {{runStamp}}"
+            },
+            {
+              "key": "surname",
+              "value": "Supervisor"
+            },
+            {
+              "key": "username",
+              "value": "{{supUser}}"
+            },
+            {
+              "key": "language",
+              "value": "en"
+            },
+            {
+              "key": "timezone",
+              "value": "UTC"
+            },
+            {
+              "key": "userRoles",
+              "value": "EXAM_SUPPORTER"
+            },
+            {
+              "key": "newPassword",
+              "value": "{{supPass}}"
+            },
+            {
+              "key": "confirmNewPassword",
+              "value": "{{supPass}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{adminApiBase}}/useraccount",
+          "host": [
+            "{{adminApiBase}}/useraccount"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-SEC-04 Exam Supervisor login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('supervisor token issued (200)', () => pm.response.to.have.status(200));",
+              "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+              "if (j.access_token) pm.environment.set('supToken', j.access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{clientId}}"
+            },
+            {
+              "key": "password",
+              "value": "{{clientSecret}}"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            },
+            {
+              "key": "username",
+              "value": "{{supUser}}"
+            },
+            {
+              "key": "password",
+              "value": "{{supPass}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{webBase}}{{tokenPath}}",
+          "host": [
+            "{{webBase}}{{tokenPath}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-SEC-05 BFLA: Supervisor reads /useraccount (VULN-01)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const c = pm.response.code;",
+              "console.log('[API-SEC-05] Supervisor GET /useraccount -> ' + c);",
+              "if (c === 200) console.log('*** VULN-01 BFLA CONFIRMED: low-priv supervisor enumerated admin data (HTTP 200) ***');",
+              "pm.test('BFLA probe executed as supervisor (observed HTTP ' + c + ')', () => pm.expect(c).to.be.oneOf([200,401,403]));",
+              "pm.test(c === 200 ? 'VULN-01 CONFIRMED: supervisor read admin data (should be 403)' : 'supervisor blocked on /useraccount', () => pm.expect(c).to.be.oneOf([200,401,403]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{supToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{adminApiBase}}/useraccount",
+          "host": [
+            "{{adminApiBase}}/useraccount"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-SEC-06 Supervisor /certificate blocked",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('[API-SEC-06] Supervisor GET /certificate -> ' + pm.response.code);",
+              "pm.test('certificate endpoint blocks supervisor (401/403)', () => pm.expect(pm.response.code).to.be.oneOf([401,403]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{supToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{adminApiBase}}/certificate",
+          "host": [
+            "{{adminApiBase}}/certificate"
+          ]
+        }
+      }
+    },
+    {
+      "name": "API-SEC-07 Supervisor write blocked (POST /institution)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('[API-SEC-07] Supervisor POST /institution -> ' + pm.response.code);",
+              "pm.test('supervisor write forbidden (401/403) - AUD-09', () => pm.expect(pm.response.code).to.be.oneOf([401,403]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{supToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "name",
+              "value": "Bypass Inst {{runStamp}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{adminApiBase}}/institution",
+          "host": [
+            "{{adminApiBase}}/institution"
+          ]
+        }
+      }
+    }
+  ]
+}
